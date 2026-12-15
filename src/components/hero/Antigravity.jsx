@@ -278,7 +278,7 @@ const Antigravity = ({
   waveCount = 3,
   particleSize = 0.9,
   lerpSpeed = 0.05,
-  color,
+  color = undefined,
   colors = DEFAULT_COLORS,
   colorMode = 'conic',
   colorSpeed = 0.05,
@@ -297,7 +297,7 @@ const Antigravity = ({
   opacity = 1,
   maxDevicePixelRatio = 2,
   className = '',
-  style
+  style= undefined,
 }) => {
   const containerRef = useRef(null);
   const canvasRef = useRef(null);

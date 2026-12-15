@@ -596,9 +596,10 @@ const ElectricLogo = ({
   cursorIntensity = 0.75,
   cursorRadius = 100,
   theme = 'dark',
-  onRender,
+  onRender = undefined,
   className = '',
-  style
+  style = undefined
+
 }) => {
   const containerRef = useRef(null);
   const [fallback, setFallback] = useState(false);
