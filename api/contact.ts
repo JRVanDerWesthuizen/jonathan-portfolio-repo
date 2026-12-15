@@ -2,7 +2,7 @@ declare const process: {
   env: Record<string, string | undefined>;
 };
 
-import { contactSchema } from '../src/lib/validation';
+import { z } from 'zod';
 
 interface VercelRequest {
   method?: string;
@@ -14,6 +14,15 @@ interface VercelResponse {
   status: (code: number) => VercelResponse;
   json: (data: unknown) => void;
 }
+
+const contactSchema = z.object({
+  name: z.string().trim().min(2, 'Name must be at least 2 characters').max(100),
+  email: z.string().trim().email('Please enter a valid email address'),
+  company: z.string().trim().max(120).optional().default(''),
+  topic: z.string().trim().min(2).max(100),
+  message: z.string().trim().min(15, 'Message must be at least 15 characters').max(2000),
+  website: z.string().max(0).optional().default(''),
+});
 
 const rateBucket = new Map<string, { count: number; resetAt: number }>();
 
@@ -35,12 +44,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     resetAt: entry && now < entry.resetAt ? entry.resetAt : now + 15 * 60 * 1000,
   });
 
-  const parsed = contactSchema.safeParse(req.body);
+  let rawBody = req.body;
+  if (typeof rawBody === 'string') {
+    try {
+      rawBody = JSON.parse(rawBody);
+    } catch {
+      return res.status(400).json({ error: 'Invalid JSON payload' });
+    }
+  }
+
+  const parsed = contactSchema.safeParse(rawBody);
   if (!parsed.success) {
     return res.status(400).json({ error: 'Invalid form submission', details: parsed.error.flatten() });
   }
 
-  // Honeypot triggered -> silently accept without sending
   if (parsed.data.website) {
     return res.status(200).json({ ok: true });
   }
@@ -79,10 +96,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     });
 
     if (!response.ok) {
-      return res.status(502).json({ error: 'Upstream email provider rejected the request.' });
+      const errBody = (await response.json().catch(() => ({}))) as { message?: string };
+      console.error('Resend API error:', response.status, errBody);
+      return res.status(502).json({
+        error: errBody.message || 'Upstream email provider rejected the request.',
+      });
     }
+
     return res.status(200).json({ ok: true });
-  } catch {
+  } catch (err) {
+    console.error('Unexpected contact handler error:', err);
     return res.status(500).json({ error: 'Unexpected error sending message.' });
   }
 }
